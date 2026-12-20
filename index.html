@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>NutriThali Pro — Interactive Diet Plate (Breakfast, Lunch, Snacks & Dinner)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+
+<!-- TOP HEADER -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-logo">NT</div>
+      <div>
+        <h1>NutriThali <span class="pro-tag">Pro</span></h1>
+        <span class="sub">Interactive Diet Plate • Breakfast, Lunch, Snacks, Pre-Gym &amp; Dinner • Real-Time Excel</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="sync-pill" id="syncStatus"><span class="sync-dot"></span> Real-Time Saved</div>
+      <button class="btn btn-green" id="exportXlsxBtn">⬇ Export Excel (.xlsx)</button>
+      <button class="btn" id="exportCsvBtn">⬇ CSV</button>
+      <button class="btn" id="themeBtn">☀ Light</button>
+    </div>
+  </div>
+</header>
+
+<!-- NAVIGATION TABS -->
+<nav class="nav-wrap">
+  <button class="nav-tab active" data-tab="dashboard">🍽 Diet Plate &amp; All Meals</button>
+  <button class="nav-tab" data-tab="meals">📅 30-Day Menu &amp; Food Library</button>
+  <button class="nav-tab" data-tab="workout">🏋️ Night Gym &amp; Timer</button>
+  <button class="nav-tab" data-tab="progress">📈 Progress, Heatmap &amp; BMI Lab</button>
+  <button class="nav-tab" data-tab="excel">📊 Real-Time Excel Sheet</button>
+</nav>
+
+<main class="container">
+
+  <!-- GLOBAL DAY SELECTOR & MODE BAR -->
+  <div class="day-bar">
+    <div class="day-controls">
+      <button class="btn btn-sm" id="prevDayBtn">◀ Prev</button>
+      <select id="daySelect" aria-label="Select Day"></select>
+      <button class="btn btn-sm" id="nextDayBtn">Next ▶</button>
+      <span id="weekBadge" class="badge b-kcal">Week 1 • Indian Homemade Pure Veg</span>
+    </div>
+    <div class="day-controls">
+      <span style="font-size:0.79rem;color:var(--muted);font-weight:700;">Plan Mode:</span>
+      <select id="eatingModeSelect" aria-label="Eating Mode">
+        <option value="full">All 5 Meals (Breakfast + Lunch + Snacks + Pre-Gym + Dinner)</option>
+        <option value="if168">16:8 Intermittent Fasting (Fast Breakfast • Eat 3 PM–11 PM)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 1: INTERACTIVE DIET PLATE & ALL 5 MEALS (BREAKFAST TO DINNER)     -->
+  <!-- ===================================================================== -->
+  <section id="tab-dashboard" class="tab-panel active">
+
+    <!-- KPI PROGRESS STRIP -->
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="kpi">
+        <div class="kpi-top"><span>Daily Calories</span><span id="kpiKcalTarget">Target 2000 kcal</span></div>
+        <div class="kpi-val" id="kpiKcal">0 <small>kcal</small></div>
+        <div class="progress-bar"><div class="progress-fill" id="barKcal" style="background:var(--gold);width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span>Protein</span><span id="kpiProTarget">Target 120 g</span></div>
+        <div class="kpi-val" style="color:var(--protein)" id="kpiProtein">0 <small>g</small></div>
+        <div class="progress-bar"><div class="progress-fill" id="barProtein" style="background:var(--protein);width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span>Complex Carbs</span><span id="kpiCarbTarget">Target 210 g</span></div>
+        <div class="kpi-val" style="color:var(--carbs)" id="kpiCarbs">0 <small>g</small></div>
+        <div class="progress-bar"><div class="progress-fill" id="barCarbs" style="background:var(--carbs);width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span>Dietary Fibre</span><span id="kpiFibTarget">Target 38 g</span></div>
+        <div class="kpi-val" style="color:var(--fibre)" id="kpiFibre">0 <small>g</small></div>
+        <div class="progress-bar"><div class="progress-fill" id="barFibre" style="background:var(--fibre);width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- LEFT COLUMN: INTERACTIVE VISUAL THALI PLATE -->
+      <div class="card">
+        <div class="card-title">
+          <span>🍽 Live Interactive Diet Plate (Thali)</span>
+          <select id="plateViewMode" style="font-size:0.74rem;padding:5px 9px;">
+            <option value="volume">Thali Volume View (Visual Plate)</option>
+            <option value="grams">Exact Grams Split</option>
+          </select>
+        </div>
+        <div class="card-sub">Switch between <strong>Full Day</strong>, <strong>Breakfast</strong>, <strong>Lunch</strong>, <strong>Snacks</strong>, <strong>Pre-Gym</strong>, or <strong>Dinner</strong>. Click any compartment to inspect &amp; add foods live.</div>
+
+        <div class="plate-stage">
+          <!-- Scope Selector Pills -->
+          <div class="meal-pills" id="plateMealPills">
+            <button class="pill active" data-scope="all">Full Day</button>
+            <button class="pill" data-scope="breakfast">🌅 Breakfast</button>
+            <button class="pill" data-scope="lunch">🍛 Lunch</button>
+            <button class="pill" data-scope="snack">🍏 Snacks</button>
+            <button class="pill" data-scope="pre">⚡ Pre-Gym</button>
+            <button class="pill" data-scope="dinner">🌙 Dinner</button>
+          </div>
+
+          <div class="plate-controls-row">
+            <label class="toggle-chip"><input type="checkbox" id="eatenOnlyToggle" /> Show Checked/Eaten Only</label>
+            <label class="toggle-chip"><input type="checkbox" id="idealGuideToggle" checked /> Ideal 35/35/30 Rim Guides</label>
+          </div>
+
+          <!-- Interactive SVG Indian Thali -->
+          <div class="plate-svg-wrap">
+            <svg class="plate-svg" viewBox="0 0 440 440" id="dietPlateSvg" aria-label="Interactive Diet Plate dividing Protein, Carbs and Fibre">
+              <defs>
+                <radialGradient id="rimGrad" cx="32%" cy="28%" r="72%">
+                  <stop offset="0%" stop-color="#475569"/>
+                  <stop offset="55%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#0b111d"/>
+                </radialGradient>
+                <radialGradient id="plateBase" cx="50%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#1e2638"/>
+                  <stop offset="100%" stop-color="#0d121d"/>
+                </radialGradient>
+                <radialGradient id="katoriGrad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#2c3852"/>
+                  <stop offset="100%" stop-color="#101624"/>
+                </radialGradient>
+                <linearGradient id="gradPro" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+                <linearGradient id="gradCarb" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fcd34d"/>
+                  <stop offset="100%" stop-color="#d97706"/>
+                </linearGradient>
+                <linearGradient id="gradFib" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#86efac"/>
+                  <stop offset="100%" stop-color="#16a34a"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Outer Thali Rim -->
+              <circle cx="220" cy="220" r="208" fill="url(#rimGrad)" stroke="rgba(245,185,66,0.5)" stroke-width="3"/>
+              <circle cx="220" cy="220" r="190" fill="url(#plateBase)" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+
+              <g id="plateSlicesGroup"></g>
+              <g id="plateDividersGroup"></g>
+              <g id="plateIdealGroup"></g>
+              <g id="plateLabelsGroup"></g>
+
+              <!-- Center Katori Bowl -->
+              <circle cx="220" cy="220" r="61" fill="url(#katoriGrad)" stroke="rgba(245,185,66,0.85)" stroke-width="3.5"/>
+              <circle cx="220" cy="220" r="53" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+              <text x="220" y="206" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="800" id="centerScopeLabel">FULL DAY</text>
+              <text x="220" y="230" text-anchor="middle" fill="#f5b942" font-size="25" font-weight="900" id="centerKcal">0</text>
+              <text x="220" y="246" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700" id="centerScore">Balance 0%</text>
+            </svg>
+          </div>
+
+          <!-- Legend Macro Chips -->
+          <div class="plate-legend">
+            <div class="macro-chip active-protein" id="chip-protein">
+              <div class="m-name"><span class="macro-dot" style="background:var(--protein)"></span>Protein</div>
+              <div class="m-grams" style="color:var(--protein)" id="legProG">0g</div>
+              <div class="m-pct" id="legProPct">0% of plate</div>
+            </div>
+            <div class="macro-chip" id="chip-carbs">
+              <div class="m-name"><span class="macro-dot" style="background:var(--carbs)"></span>Carbs</div>
+              <div class="m-grams" style="color:var(--carbs)" id="legCarbG">0g</div>
+              <div class="m-pct" id="legCarbPct">0% of plate</div>
+            </div>
+            <div class="macro-chip" id="chip-fibre">
+              <div class="m-name"><span class="macro-dot" style="background:var(--fibre)"></span>Fibre</div>
+              <div class="m-grams" style="color:var(--fibre)" id="legFibG">0g</div>
+              <div class="m-pct" id="legFibPct">0% of plate</div>
+            </div>
+          </div>
+
+          <!-- Selected Compartment Inspector -->
+          <div class="inspector-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <strong id="inspectorTitle" style="font-size:0.9rem;color:var(--protein)">Protein Compartment</strong>
+              <span id="inspectorAdvice" class="badge b-pro">Target: 120g/day</span>
+            </div>
+            <div style="font-size:0.77rem;color:var(--muted);margin-top:4px;">Items currently contributing to this plate section:</div>
+            <div class="food-tag-list" id="inspectorFoodTags"></div>
+
+            <div style="font-size:0.76rem;font-weight:800;color:var(--gold);margin-top:6px;">One-Tap Quick Add to This Compartment:</div>
+            <div class="quick-add-grid" id="inspectorQuickAdd"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: CLOCK, ALL 5 MEALS, CUSTOM FOOD, WATER & HABITS -->
+      <div style="display:flex;flex-direction:column;gap:16px;">
+
+        <div class="card">
+          <div class="card-title">
+            <span>⏱ Today's Schedule (Breakfast → Dinner)</span>
+            <span class="badge b-kcal" id="nextEventBadge">Next: Meal</span>
+          </div>
+          <div class="clock-box">
+            <div>
+              <div style="font-size:0.73rem;color:var(--muted);font-weight:800;" id="fastPhaseLabel">CHECKING SCHEDULE...</div>
+              <div class="clock-big" id="fastCountdown">--:--:--</div>
+            </div>
+            <div style="text-align:right;font-size:0.74rem;color:var(--muted);">
+              <div>🌅 9 AM Breakfast • 🍛 3 PM Lunch</div>
+              <div>🍏 6 PM Snacks • 🏋️ 9 PM Gym • 🌙 10 PM Dinner</div>
+            </div>
+          </div>
+
+          <!-- ALL 5 MEAL CARDS -->
+          <div id="todayMealsList"></div>
+
+          <!-- CUSTOM FOOD LOGGER -->
+          <details style="margin-top:10px;">
+            <summary style="cursor:pointer;font-size:0.83rem;font-weight:800;color:var(--gold);">➕ Log Custom Food Item to Any Meal</summary>
+            <div class="form-row">
+              <input type="text" id="cfName" placeholder="Food name (e.g. Paneer Sandwich)" />
+              <input type="number" id="cfKcal" placeholder="kcal" min="0" />
+              <input type="number" id="cfPro" placeholder="Pro (g)" min="0" />
+              <input type="number" id="cfCarb" placeholder="Carb (g)" min="0" />
+              <input type="number" id="cfFib" placeholder="Fibre (g)" min="0" />
+              <button class="btn btn-primary" id="addCustomFoodBtn">Add</button>
+            </div>
+            <div style="margin-top:7px;display:flex;gap:8px;align-items:center;font-size:0.76rem;color:var(--muted);">
+              <span>Assign to meal:</span>
+              <select id="cfSlot" style="padding:4px 8px;font-size:0.76rem;">
+                <option value="breakfast">🌅 Breakfast</option>
+                <option value="lunch">🍛 Lunch</option>
+                <option value="snack">🍏 Snacks</option>
+                <option value="pre">⚡ Pre-Workout</option>
+                <option value="dinner">🌙 Dinner</option>
+              </select>
+            </div>
+          </details>
+        </div>
+
+        <!-- HYDRATION, STEPS & 6 DAILY HABITS -->
+        <div class="card">
+          <div class="card-title">
+            <span>💧 Hydration Bottle, Steps &amp; 6 Daily Habits</span>
+            <button class="btn btn-xs" id="resetHabitsBtn">Reset Habits</button>
+          </div>
+          <div class="grid-2-eq" style="margin-bottom:12px;gap:10px;">
+            <div class="inspector-box">
+              <div class="water-widget">
+                <div class="water-bottle">
+                  <div class="water-fill" id="waterFillBar" style="height:0%"></div>
+                  <div class="water-pct" id="waterPctText">0%</div>
+                </div>
+                <div style="flex:1;">
+                  <div style="font-size:0.74rem;color:var(--muted);font-weight:700;">Water Intake</div>
+                  <div style="font-size:1.15rem;font-weight:900;color:var(--protein);margin:3px 0 7px;" id="waterVal">0.00 / 3.0 L</div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button class="btn btn-xs" id="waterMinusBtn">-250</button>
+                    <button class="btn btn-xs btn-primary" id="waterPlus250Btn">+250 ml</button>
+                    <button class="btn btn-xs btn-green" id="waterPlus500Btn">+500 ml</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="inspector-box">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:700;">Daily Steps Tracker</div>
+              <input type="number" id="stepsInput" style="width:100%;margin:8px 0 6px;font-weight:800;font-size:1rem;" min="0" step="250" />
+              <div style="font-size:0.73rem;color:var(--muted);" id="stepsHint">Target: 6,000–8,000 steps</div>
+            </div>
+          </div>
+
+          <div id="habitsList"></div>
+          <div style="font-size:0.82rem;font-weight:800;color:var(--fibre);margin-top:8px;" id="habitsCountText">0/6 habits completed today</div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 2: 30-DAY FULL MENU (BREAKFAST TO DINNER) + FOOD LIBRARY          -->
+  <!-- ===================================================================== -->
+  <section id="tab-meals" class="tab-panel">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">
+        <span>🥗 4-Week Pure Vegetarian Menu (Breakfast, Lunch, Snacks, Pre-Gym &amp; Dinner)</span>
+        <div class="meal-pills" id="weekFilterPills">
+          <button class="pill active" data-week="1">Week 1</button>
+          <button class="pill" data-week="2">Week 2</button>
+          <button class="pill" data-week="3">Week 3</button>
+          <button class="pill" data-week="4">Week 4</button>
+        </div>
+      </div>
+      <div class="card-sub" id="weekPlanSubtitle">Week 1 — Tap "Load Plate" to open any day on your Interactive Diet Plate.</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>🌅 Breakfast (9 AM)</th>
+              <th>🍛 Lunch (3 PM)</th>
+              <th>🍏 Snacks (6 PM)</th>
+              <th>⚡ Pre-Gym (8:30 PM)</th>
+              <th>🌙 Dinner (10 PM)</th>
+              <th>Daily Macros</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="mealPlanTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Searchable Indian Veg Food Database -->
+    <div class="card">
+      <div class="card-title">
+        <span>🔍 Searchable Indian Vegetarian Food &amp; Portion Library (36 Foods)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="search" id="foodSearchInput" placeholder="Search paneer, soya, oats, roti..." style="min-width:210px;" />
+          <select id="foodCatFilter">
+            <option value="all">All Compartments</option>
+            <option value="protein">Protein</option>
+            <option value="carbs">Carbs</option>
+            <option value="fibre">Fibre &amp; Veggies</option>
+          </select>
+          <select id="libraryTargetSlot">
+            <option value="breakfast">Add to: Breakfast</option>
+            <option value="lunch">Add to: Lunch</option>
+            <option value="snack" selected>Add to: Snacks</option>
+            <option value="pre">Add to: Pre-Gym</option>
+            <option value="dinner">Add to: Dinner</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-sub">Tap any food's <strong>+ Add</strong> button to drop it straight onto today's Diet Plate.</div>
+      <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Food Item</th>
+              <th>Serving</th>
+              <th>Calories</th>
+              <th>Protein</th>
+              <th>Carbs</th>
+              <th>Fibre</th>
+              <th>Plate Section</th>
+              <th>Add</th>
+            </tr>
+          </thead>
+          <tbody id="foodLibraryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 3: NIGHT GYM WORKOUT & INTERACTIVE REST/CARDIO TIMER              -->
+  <!-- ===================================================================== -->
+  <section id="tab-workout" class="tab-panel">
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title" id="todayWorkoutHeading">🏋️ Today's Night-Gym Routine (9:00–10:00 PM)</div>
+        <div class="card-sub">Check off each exercise as you finish. Completing all automatically marks today's workout habit done!</div>
+        <div id="todayExercisesList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⏱ Interactive Gym Rest &amp; Cardio Timer</div>
+        <div class="card-sub">Built-in audio chime when your rest set or treadmill/cycling block finishes.</div>
+        <div class="timer-display" id="gymTimerDisplay">01:00</div>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="btn btn-primary" id="timerToggleBtn">▶ Start</button>
+          <button class="btn" id="timerResetBtn">↺ Reset</button>
+        </div>
+        <div class="meal-pills">
+          <button class="pill" data-timer-sec="45">45s Rest</button>
+          <button class="pill" data-timer-sec="60">60s Rest</button>
+          <button class="pill" data-timer-sec="90">90s Rest</button>
+          <button class="pill" data-timer-sec="900">15m Cycling</button>
+          <button class="pill" data-timer-sec="1200">20m Walk</button>
+          <button class="pill" data-timer-sec="1800">30m Walk</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">📅 Full Weekly Night-Gym Schedule</div>
+      <div class="table-wrap" style="margin-top:10px;">
+        <table>
+          <thead><tr><th>Day</th><th>Workout Plan</th><th>Primary Focus</th></tr></thead>
+          <tbody id="workoutPlanBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📌 30-Day Golden Rules &amp; Safety Guidance</div>
+      <div class="grid-2-eq" style="margin-top:10px;">
+        <ul style="padding-left:18px;font-size:0.85rem;display:flex;flex-direction:column;gap:7px;">
+          <li>Avoid sugary drinks, sodas, and packaged fruit juices.</li>
+          <li>Limit deep-fried snacks, sweets, and bakery items.</li>
+          <li>Drink <strong>2.5–3.0 litres</strong> of water daily (more on sweaty gym days).</li>
+          <li>Sleep <strong>7–9 hours</strong> consistently to aid recovery and control cravings.</li>
+          <li>Don't skip your <strong>10:00–10:45 PM post-workout protein dinner</strong>.</li>
+          <li>Start gently with Full Meal or 14:10 mode before shifting to strict 16:8 fasting.</li>
+          <li>Stop fasting immediately if you feel dizzy, faint, or weak.</li>
+        </ul>
+        <div class="notice">
+          <strong>Important Health Note (BMI ~44):</strong><br/><br/>
+          Before starting intensive training or aggressive weight loss, get a quick medical check-up with a doctor or obesity specialist. Aim for steady, sustainable fat loss of <strong>0.5–1 kg/week</strong> rather than starving for 4 kg in 2 weeks — calorie balance, ~120 g protein, and high-fibre vegetarian meals will carry you safely toward your 80 kg goal.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 4: PROGRESS HEATMAP, WEIGHT CHART & BMI/TARGET LAB                -->
+  <!-- ===================================================================== -->
+  <section id="tab-progress" class="tab-panel">
+    <div class="grid-3" style="margin-bottom:16px;">
+      <div class="kpi">
+        <div class="kpi-top"><span>Active Tracked Days</span><span>30-Day Journey</span></div>
+        <div class="kpi-val" style="color:var(--fibre)" id="statActiveDays">0 / 30</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span>Night Gym Sessions</span><span>Completed</span></div>
+        <div class="kpi-val" style="color:var(--gold)" id="statGymDays">0 sessions</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span>Total Habits Checked</span><span>Consistency Score</span></div>
+        <div class="kpi-val" style="color:var(--protein)" id="statTotalHabits">0 / 180</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">🟩 30-Day Consistency Heatmap (Tap any day to jump to its plate)</div>
+      <div class="card-sub">Darker green = more meals &amp; habits completed that day. Format: Habits/6 • Meals/5.</div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+    </div>
+
+    <div class="grid-2-eq">
+      <div class="card">
+        <div class="card-title">📉 30-Day Weight Milestones (120 kg → 80 kg Journey)</div>
+        <div class="card-sub">Enter your morning fasted weight on milestone days to compare against the 0.75 kg/week sustainable curve.</div>
+        <div class="grid-5" style="margin-bottom:14px;">
+          <div><label style="font-size:0.72rem;color:var(--muted);">Day 1 (kg)</label><input type="number" step="0.1" id="w-1" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Day 7 (kg)</label><input type="number" step="0.1" id="w-7" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Day 14 (kg)</label><input type="number" step="0.1" id="w-14" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Day 21 (kg)</label><input type="number" step="0.1" id="w-21" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Day 30 (kg)</label><input type="number" step="0.1" id="w-30" style="width:100%;" /></div>
+        </div>
+        <svg id="weightChartSvg" viewBox="0 0 540 215" style="width:100%;height:auto;background:var(--bg-soft);border-radius:12px;border:1px solid var(--border);"></svg>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⚙️ Personal BMI &amp; Macro Target Customizer</div>
+        <div class="card-sub">Adjust your body stats or daily macro goals — the entire Diet Plate &amp; KPI bars update immediately.</div>
+        <div class="grid-3" style="gap:10px;margin-bottom:10px;">
+          <div><label style="font-size:0.73rem;color:var(--muted);">Start Weight (kg)</label><input type="number" id="labWeight" style="width:100%;" /></div>
+          <div><label style="font-size:0.73rem;color:var(--muted);">Goal Weight (kg)</label><input type="number" id="labGoal" style="width:100%;" /></div>
+          <div><label style="font-size:0.73rem;color:var(--muted);">Height (cm)</label><input type="number" id="labHeight" style="width:100%;" /></div>
+        </div>
+        <div class="grid-4" style="gap:8px;margin-bottom:12px;">
+          <div><label style="font-size:0.72rem;color:var(--muted);">Kcal Target</label><input type="number" id="labKcal" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Protein (g)</label><input type="number" id="labPro" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Carbs (g)</label><input type="number" id="labCarb" style="width:100%;" /></div>
+          <div><label style="font-size:0.72rem;color:var(--muted);">Fibre (g)</label><input type="number" id="labFib" style="width:100%;" /></div>
+        </div>
+        <button class="btn btn-primary" id="saveLabBtn" style="width:100%;margin-bottom:12px;">Save Personal Targets</button>
+        <div class="notice" id="bmiResultBox">Calculating BMI...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 5: REAL-TIME EXCEL SPREADSHEET, BACKUP & CLOUD SYNC               -->
+  <!-- ===================================================================== -->
+  <section id="tab-excel" class="tab-panel">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">
+        <span>📊 Real-Time Editable 30-Day Excel Master Sheet</span>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button class="btn btn-green btn-sm" id="xlDownloadBtn">⬇ Download .xlsx (4 Sheets)</button>
+          <button class="btn btn-sm" id="xlCsvBtn">⬇ .csv</button>
+          <button class="btn btn-sm" id="backupJsonBtn">💾 Backup JSON</button>
+          <label class="btn btn-sm" style="cursor:pointer;">📂 Restore JSON<input type="file" id="restoreJsonInput" accept=".json" style="display:none;" /></label>
+          <button class="btn btn-sm btn-primary" id="syncAllBtn">☁ Push to Google Sheets</button>
+        </div>
+      </div>
+      <div class="card-sub">Edit Weight, Water, Steps, Gym, or Notes directly in any cell — every change auto-saves instantly and exports cleanly into Excel.</div>
+
+      <div class="table-wrap" style="max-height:460px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Week</th>
+              <th>Weight (kg)</th>
+              <th>Calories</th>
+              <th>Protein (g)</th>
+              <th>Carbs (g)</th>
+              <th>Fibre (g)</th>
+              <th>Meals (/5)</th>
+              <th>Water (L)</th>
+              <th>Steps</th>
+              <th>Gym</th>
+              <th>Habits</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="excelTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">☁ Live Cloud Spreadsheet Sync (Google Sheets / Excel Online Webhook)</div>
+      <div class="card-sub">Paste your Google Apps Script Web App URL below to stream Breakfast, Lunch, Snacks, Dinner, Macros, Weight, and Habits live to your spreadsheet.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <input type="url" id="webhookUrl" placeholder="https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec" style="flex:1;min-width:260px;" />
+        <button class="btn btn-primary" id="saveWebhookBtn">Save Webhook</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:700;">
+          <input type="checkbox" id="autoSyncToggle" /> Auto-Sync Real Time
+        </label>
+      </div>
+      <details>
+        <summary style="cursor:pointer;font-size:0.83rem;font-weight:800;color:var(--gold);">📋 Show Google Apps Script Code (also included as google-sheets-sync.gs in ZIP)</summary>
+        <div style="margin-top:8px;">
+          <button class="btn btn-xs" id="copyScriptBtn" style="margin-bottom:8px;">Copy Apps Script</button>
+          <pre class="code-box" id="appsScriptPreview">function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('NutriThali_Pro_Log') || ss.insertSheet('NutriThali_Pro_Log');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['Timestamp','Day','Week','Weight_kg','Calories','Protein_g','Carbs_g','Fibre_g','Breakfast','Lunch','Snacks','Dinner','Water_L','Steps','Gym_Done','Habits','Notes']);
+  }
+  var data = JSON.parse(e.postData.contents);
+  var rows = Array.isArray(data.rows) ? data.rows : [data];
+  rows.forEach(function(r) {
+    sheet.appendRow([
+      new Date(), r.day, 'Week ' + r.week, r.weight, r.kcal, r.protein, r.carbs, r.fibre,
+      r.breakfast || '', r.lunch || '', r.snack || '', r.dinner || '',
+      r.water, r.steps, r.gym ? 'Yes' : 'No', r.habits + '/6', r.notes || ''
+    ]);
+  });
+  return ContentService.createTextOutput(JSON.stringify({status:'ok'})).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </details>
+    </div>
+  </section>
+
+</main>
+
+<!-- MEAL SWAP MODAL -->
+<div class="modal-backdrop" id="swapModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <strong id="swapModalTitle" style="font-size:1rem;color:var(--gold);">Swap Meal</strong>
+      <button class="btn btn-xs btn-danger" id="closeSwapModalBtn">✕ Close</button>
+    </div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Pick any pure vegetarian Indian option below — your Diet Plate &amp; Excel sheet will update instantly.</div>
+    <div class="modal-list" id="swapModalList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Saved!</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
